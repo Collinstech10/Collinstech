@@ -62,7 +62,7 @@ body[data-theme="light"] .hero h2{color:#f4f7f0}body[data-theme="light"] .hero p
 <div class="side-bottom"><b>Free-first workspace</b>Prospects are saved in this browser. No paid API is connected yet.</div>
 </aside>
 <main class="main">
-<header class="top"><div class="crumb"><span class="mobile-menu">☰ &nbsp;</span>Workspace / <b id="crumb">Overview</b></div><div class="topright"><button class="btn ghost small" id="themeToggle" type="button" aria-label="Switch to light mode">☀ Light mode</button><a class="btn ghost small" href="../index.html">View landing page ↗</a><button class="btn ghost small" id="ctAutomationToggle" type="button">Auto research: loading…</button><div class="avatar">CT</div></div></header>
+<header class="top"><div class="crumb"><span class="mobile-menu" id="mobileMenu">☰ &nbsp;</span>Workspace / <b id="crumb">Overview</b></div><div class="topright"><input class="field" id="globalSearch" aria-label="Search prospects" placeholder="⌕ Search businesses, countries, industries..." style="width:min(290px,28vw)"> <button class="btn ghost small" id="notifBtn" type="button" title="New prospect notifications">♧ <span id="notifCount">0</span></button><button class="btn ghost small" id="themeToggle" type="button" aria-label="Switch to light mode">☀ Light mode</button><a class="btn ghost small" href="../index.html">View landing page ↗</a><button class="btn ghost small" id="ctAutomationToggle" type="button">Auto research: loading…</button><div class="avatar">CT</div></div></header>
 <div class="content">
 <section class="heading"><div><div class="eyebrow">YOUR BUSINESS DEVELOPMENT HUB</div><h1 id="pageTitle">Good to see you.</h1><p id="pageSub">Find opportunities. Build relationships. Grow the pipeline.</p></div><div class="heading-actions"><button class="btn ghost" id="exportBtn">↓ Export leads</button><button class="btn" id="addBtn">＋ Add prospect</button></div></section>
 <section class="hero"><div class="hero-copy"><span class="hero-kicker">COLLINSTECH · GLOBAL OUTREACH</span><h2>Good work deserves <em>great clients.</em></h2><p>Discover the right businesses, start meaningful conversations, and grow beyond borders.</p><button class="btn" type="button" id="heroResearchBtn">Explore prospects ↗</button></div><div class="hero-photo" role="img" aria-label="Two colleagues collaborating at a laptop"></div></section>
@@ -184,6 +184,15 @@ themeButton.addEventListener('click',()=>{document.body.dataset.theme=document.b
 $('heroResearchBtn').addEventListener('click',()=>{if(window.ctRunResearch)window.ctRunResearch()});
 
 render();
+const globalSearch=$('globalSearch');
+if(globalSearch)globalSearch.addEventListener('keydown',e=>{if(e.key==='Enter'){ $('searchInput').value=globalSearch.value;$('statusFilter').value='';$('industryFilter').value='';render();$('prospectPanel').scrollIntoView({behavior:'smooth'});document.querySelectorAll('[data-view]').forEach(n=>n.classList.toggle('active',n.dataset.view==='prospects'));$('crumb').textContent='Prospects';}});
+if(globalSearch)globalSearch.addEventListener('input',()=>{if(!globalSearch.value){$('searchInput').value='';render();}});
+const notif=$('notifBtn'),notifCount=$('notifCount');
+function updateNotifications(){if(notifCount)notifCount.textContent=leads.filter(x=>x.status==='New').length;}
+updateNotifications();
+if(notif)notif.addEventListener('click',()=>{const fresh=leads.filter(x=>x.status==='New');toast(fresh.length?fresh.length+' new prospects need review':'No new prospect notifications');if(fresh.length){$('statusFilter').value='New';$('searchInput').value='';render();$('prospectPanel').scrollIntoView({behavior:'smooth'});}});
+const menu=$('mobileMenu');
+if(menu)menu.addEventListener('click',()=>{const side=document.querySelector('.side');if(!side)return;side.style.display=side.style.display==='flex'?'none':'flex';side.style.position='fixed';side.style.zIndex='20';side.style.inset='0 auto 0 0';side.style.width='245px';side.style.boxShadow='20px 0 60px #0009';});
 // Expose the dashboard's in-memory lead state to the cloud-auth script.
 // Without this bridge, cloud rows load successfully but never reach the visible table.
 window.ctLeadState={
@@ -301,8 +310,8 @@ window.ctLeadState={
     if(error) throw error;
     const cloud=(data||[]).map(x=>({
       id:x.id,cloud_id:x.id,business:x.business_name,industry:x.industry||"Other",location:x.location||"",
-      contact:x.contact_email||x.contact_phone||"",website:x.website||x.source_url||"",status:x.status||"New",
-      service:x.service_fit||"Not sure yet",notes:x.opportunity||"",created:Date.parse(x.created_at)||Date.now()
+      contact:x.contact_email||x.contact_phone||"",website:x.website||x.source_url||"",status:x.status||"New",lead_score:Number(x.lead_score||0),score_reasons:x.score_reasons||"",
+      service:x.service_fit||"Not sure yet",notes:x.opportunity||"",lead_score:Number(x.lead_score||0),score_reasons:x.score_reasons||"",created:Date.parse(x.created_at)||Date.now()
     }));
     cloudIds.clear();cloud.forEach(x=>cloudIds.add(x.cloud_id));
     const local=window.ctLeadState?.get()||[];
@@ -371,7 +380,7 @@ window.ctLeadState={
       const mapped = (result.results||[]).map((x,i)=>({
         id:"auto-"+Date.now()+"-"+i,business:x.business_name,industry:x.industry,location:x.location,
         contact:x.contact_email||x.contact_phone||"",website:x.website,status:"New",
-        service:x.service_fit,notes:x.opportunity,created:Date.now()
+        service:x.service_fit,notes:x.opportunity,lead_score:Number(x.lead_score||0),score_reasons:x.score_reasons||"",created:Date.now()
       }));
       const seen = new Set(current.map(x=>String(x.website||"").toLowerCase()));
       const merged = [...current,...mapped.filter(x=>!seen.has(String(x.website||"").toLowerCase()))];
