@@ -704,6 +704,13 @@ window.ctLeadState={
     if(!response.ok)throw new Error(result.error||"Email sending failed.");
     return result;
   }
+  async function cancelQueued(queueId){
+    const {data,error}=await client.from("outreach_email_queue").update({status:"cancelled",updated_at:new Date().toISOString()})
+      .eq("id",queueId).in("status",["queued","failed"]).select("id").maybeSingle();
+    if(error)throw error;if(!data)throw new Error("This email can no longer be cancelled.");
+    await client.from("outreach_email_events").insert({user_id:session.user.id,queue_id:queueId,event_type:"cancelled",detail:"Cancelled by the account owner."});
+    return true;
+  }
   async function getAutoSend(){
     if(!session?.user)return false;
     const {data,error}=await client.from("research_preferences").select("auto_outreach_enabled").eq("user_id",session.user.id).maybeSingle();
