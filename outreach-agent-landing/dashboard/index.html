@@ -60,7 +60,7 @@ body[data-theme="light"] .hero h2{color:#f4f7f0}body[data-theme="light"] .hero p
 <div class="side-bottom"><b>Free-first workspace</b>Prospects are saved in this browser. No paid API is connected yet.</div>
 </aside>
 <main class="main">
-<header class="top"><div class="crumb"><span class="mobile-menu">☰ &nbsp;</span>Workspace / <b id="crumb">Overview</b></div><div class="topright"><button class="btn ghost small" id="themeToggle" type="button" aria-label="Switch to light mode">☀ Light mode</button><a class="btn ghost small" href="../index.html">View landing page ↗</a><div class="avatar">CT</div></div></header>
+<header class="top"><div class="crumb"><span class="mobile-menu">☰ &nbsp;</span>Workspace / <b id="crumb">Overview</b></div><div class="topright"><button class="btn ghost small" id="themeToggle" type="button" aria-label="Switch to light mode">☀ Light mode</button><a class="btn ghost small" href="../index.html">View landing page ↗</a><button class="btn ghost small" id="ctAutomationToggle" type="button">Auto research: loading…</button><div class="avatar">CT</div></div></header>
 <div class="content">
 <section class="heading"><div><div class="eyebrow">YOUR BUSINESS DEVELOPMENT HUB</div><h1 id="pageTitle">Good to see you.</h1><p id="pageSub">Find opportunities. Build relationships. Grow the pipeline.</p></div><div class="heading-actions"><button class="btn ghost" id="exportBtn">↓ Export leads</button><button class="btn" id="addBtn">＋ Add prospect</button></div></section>
 <section class="hero"><div class="hero-copy"><span class="hero-kicker">COLLINSTECH · GLOBAL OUTREACH</span><h2>Good work deserves <em>great clients.</em></h2><p>Discover the right businesses, start meaningful conversations, and grow beyond borders.</p><button class="btn" type="button" id="heroResearchBtn">Explore prospects ↗</button></div><div class="hero-photo" role="img" aria-label="Two colleagues collaborating at a laptop"></div></section>
@@ -227,7 +227,7 @@ render();
         authMode("signin");return;
       }
       session=result.data.session;gate.classList.remove("show");
-      await loadCloudProspects();await refreshQuota();
+      await loadCloudProspects();await refreshQuota();await refreshAutomation();
     }catch(err){errorBox.textContent=err.message||"Authentication failed.";}
     finally{submit.disabled=false;}
   });
@@ -276,6 +276,23 @@ render();
     localStorage.setItem("ct_outreach_prospects_v1",JSON.stringify(items));
   }
   window.ctCloudSave=saveCloudProspects;
+  async function refreshAutomation(){
+    if(!session)return;
+    const button=document.getElementById("ctAutomationToggle");
+    const {data,error}=await client.from("research_preferences").select("auto_research_enabled,timezone").eq("user_id",session.user.id).single();
+    if(error){button.textContent="Auto research: unavailable";button.disabled=true;return;}
+    button.disabled=false;
+    button.textContent=data.auto_research_enabled?"Auto research: ON":"Auto research: OFF";
+    button.style.color=data.auto_research_enabled?"var(--lime)":"var(--muted)";
+    button.title="Daily worldwide research runs at 09:00 Nigeria time. Free accounts: maximum 10 prospects per day.";
+    button.onclick=async()=>{
+      button.disabled=true;
+      const enabled=!data.auto_research_enabled;
+      const {error:updateError}=await client.from("research_preferences").update({auto_research_enabled:enabled,updated_at:new Date().toISOString()}).eq("user_id",session.user.id);
+      if(updateError){alert("Could not update automation: "+updateError.message);button.disabled=false;return;}
+      await refreshAutomation();
+    };
+  }
   async function refreshQuota(){
     if(!session) return;
     const {data,error} = await client.from("research_runs").select("prospects_found,created_at").gte("created_at",new Date().toISOString().slice(0,10)+"T00:00:00.000Z");
@@ -321,10 +338,10 @@ render();
   window.ctRunResearch = runResearch;
   client.auth.getSession().then(async ({data})=>{
     session=data.session;
-    if(session){gate.classList.remove("show");try{await loadCloudProspects();await refreshQuota();}catch(err){console.error(err);alert("Could not load cloud prospects: "+err.message);}}
+    if(session){gate.classList.remove("show");try{await loadCloudProspects();await refreshQuota();await refreshAutomation();}catch(err){console.error(err);alert("Could not load cloud prospects: "+err.message);}}
     else gate.classList.add("show");
   });
-  client.auth.onAuthStateChange(async (event,next)=>{session=next;if(event==="PASSWORD_RECOVERY"){showRecovery();return;}if(!session){gate.classList.add("show");cloudReady=false;}else if(!cloudReady){try{await loadCloudProspects();await refreshQuota();}catch(err){console.error(err);}}});
+  client.auth.onAuthStateChange(async (event,next)=>{session=next;if(event==="PASSWORD_RECOVERY"){showRecovery();return;}if(!session){gate.classList.add("show");cloudReady=false;}else if(!cloudReady){try{await loadCloudProspects();await refreshQuota();await refreshAutomation();}catch(err){console.error(err);}}});
   const signout = document.createElement("button");
   signout.className="btn ghost small";signout.textContent="Sign out";signout.style.marginLeft="4px";
   signout.addEventListener("click",async()=>{await client.auth.signOut();session=null;gate.classList.add("show");});
