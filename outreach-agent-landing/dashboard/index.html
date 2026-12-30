@@ -226,8 +226,21 @@ render();
         errorBox.textContent="Check your email to confirm your account, then sign in.";
         authMode("signin");return;
       }
-      session=result.data.session;gate.classList.remove("show");
-      await loadCloudProspects();await refreshQuota();await refreshAutomation();
+      session=result.data.session;
+      gate.classList.remove("show");
+      errorBox.textContent="";
+      submit.textContent="Signed in";
+      // Authentication is complete. Cloud hydration must not block the dashboard transition.
+      try {
+        await loadCloudProspects();
+        await refreshQuota();
+        await refreshAutomation();
+      } catch(syncError) {
+        console.error("Post-login cloud sync failed:",syncError);
+        errorBox.textContent="Signed in, but cloud data could not load: "+(syncError.message||"Please refresh.");
+        errorBox.style.color="#df7180";
+        gate.classList.add("show");
+      }
     }catch(err){errorBox.textContent=err.message||"Authentication failed.";}
     finally{submit.disabled=false;}
   });
@@ -341,7 +354,28 @@ render();
     if(session){gate.classList.remove("show");try{await loadCloudProspects();await refreshQuota();await refreshAutomation();}catch(err){console.error(err);alert("Could not load cloud prospects: "+err.message);}}
     else gate.classList.add("show");
   });
-  client.auth.onAuthStateChange(async (event,next)=>{session=next;if(event==="PASSWORD_RECOVERY"){showRecovery();return;}if(!session){gate.classList.add("show");cloudReady=false;}else if(!cloudReady){try{await loadCloudProspects();await refreshQuota();await refreshAutomation();}catch(err){console.error(err);}}});
+  // Never await Supabase queries inside onAuthStateChange: doing so can hold
+  // the auth lock and make sign-in appear stuck. Defer cloud work outside callback.
+  client.auth.onAuthStateChange((event,next)=>{
+    session=next;
+    if(event==="PASSWORD_RECOVERY"){showRecovery();return;}
+    if(!session){gate.classList.add("show");cloudReady=false;return;}
+    if(!cloudReady){
+      setTimeout(async()=>{
+        try {
+          await loadCloudProspects();
+          await refreshQuota();
+          await refreshAutomation();
+        } catch(err) {
+          console.error("Auth state cloud hydration failed:",err);
+          const errorBox=document.getElementById("ctAuthError");
+          if(errorBox && !gate.classList.contains("show")){
+            errorBox.textContent="Signed in, but cloud data could not load: "+(err.message||"Please refresh.");
+          }
+        }
+      },0);
+    }
+  });
   const signout = document.createElement("button");
   signout.className="btn ghost small";signout.textContent="Sign out";signout.style.marginLeft="4px";
   signout.addEventListener("click",async()=>{await client.auth.signOut();session=null;gate.classList.add("show");});
