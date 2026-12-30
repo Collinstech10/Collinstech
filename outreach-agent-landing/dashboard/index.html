@@ -108,6 +108,7 @@ body[data-theme="light"] .hero h2{color:#f4f7f0}body[data-theme="light"] .hero p
         <div class="formfield full"><label for="ctAuthPassword">Password</label><input class="field" id="ctAuthPassword" type="password" autocomplete="current-password" minlength="8" required></div>
       </div>
       <div id="ctAuthError" style="color:#df7180;font-size:11px;margin-top:12px"></div>
+      <div style="display:flex;justify-content:flex-end;margin-top:10px"><button type="button" class="nav" id="ctForgotPassword" style="width:auto;padding:4px 0;color:var(--lime)">Forgot password?</button></div>
       <div class="modal-actions" style="justify-content:space-between">
         <button type="button" class="btn ghost" id="ctAuthToggle">Create account</button>
         <button type="submit" class="btn" id="ctAuthSubmit">Sign in</button>
@@ -173,36 +174,62 @@ render();
   const submit = document.getElementById("ctAuthSubmit");
   let mode = "signin";
   let session = null;
+  let recoveryMode = false;
+  const emailInput = document.getElementById("ctAuthEmail");
+  const passwordInput = document.getElementById("ctAuthPassword");
+  const forgotButton = document.getElementById("ctForgotPassword");
   function authMode(next){
-    mode = next;
-    document.getElementById("ctAuthTitle").textContent = mode === "signup" ? "Create your workspace" : "Sign in to your workspace";
-    document.getElementById("ctAuthHint").textContent = mode === "signup" ? "Create a free account to save your research across devices." : "Your prospects and daily research allowance are tied to your account.";
-    toggle.textContent = mode === "signup" ? "I already have an account" : "Create account";
-    submit.textContent = mode === "signup" ? "Create account" : "Sign in";
-    errorBox.textContent = "";
+    mode=next;recoveryMode=false;
+    document.getElementById("ctAuthTitle").textContent=mode==="signup"?"Create your workspace":"Sign in to your workspace";
+    document.getElementById("ctAuthHint").textContent=mode==="signup"?"Create a free account to save your research across devices.":"Your prospects and daily research allowance are tied to your account.";
+    toggle.textContent=mode==="signup"?"I already have an account":"Create account";
+    toggle.style.display="inline-flex";forgotButton.style.display=mode==="signin"?"inline-flex":"none";
+    submit.textContent=mode==="signup"?"Create account":"Sign in";
+    emailInput.disabled=false;passwordInput.autocomplete=mode==="signup"?"new-password":"current-password";
+    errorBox.textContent="";errorBox.style.color="#df7180";
   }
-  toggle.addEventListener("click",()=>authMode(mode === "signin" ? "signup" : "signin"));
+  toggle.addEventListener("click",()=>authMode(mode==="signin"?"signup":"signin"));
+  forgotButton.addEventListener("click",async()=>{
+    const email=emailInput.value.trim();
+    if(!email){errorBox.textContent="Enter your account email first.";emailInput.focus();return;}
+    forgotButton.disabled=true;
+    try{
+      const {error}=await client.auth.resetPasswordForEmail(email,{redirectTo:location.origin+location.pathname});
+      if(error)throw error;
+      errorBox.style.color="var(--lime)";
+      errorBox.textContent="Password reset link sent. Check your inbox and spam folder.";
+    }catch(err){errorBox.style.color="#df7180";errorBox.textContent=err.message||"Could not send reset email.";}
+    finally{forgotButton.disabled=false;}
+  });
+  function showRecovery(){
+    recoveryMode=true;mode="recovery";gate.classList.add("show");
+    document.getElementById("ctAuthTitle").textContent="Choose a new password";
+    document.getElementById("ctAuthHint").textContent="Set a new password for your CollinsTech Outreach Agent account.";
+    emailInput.disabled=true;passwordInput.value="";passwordInput.autocomplete="new-password";
+    toggle.style.display="none";forgotButton.style.display="none";submit.textContent="Update password";
+    errorBox.textContent="";errorBox.style.color="#df7180";
+  }
   form.addEventListener("submit",async e=>{
-    e.preventDefault();
-    errorBox.textContent = "";
-    submit.disabled = true;
-    const email = document.getElementById("ctAuthEmail").value.trim();
-    const password = document.getElementById("ctAuthPassword").value;
-    try {
-      const result = mode === "signup" ? await client.auth.signUp({email,password}) : await client.auth.signInWithPassword({email,password});
-      if(result.error) throw result.error;
-      if(mode === "signup" && !result.data.session){
-        errorBox.textContent = "Check your email to confirm your account, then sign in.";
-        authMode("signin");
+    e.preventDefault();errorBox.textContent="";errorBox.style.color="#df7180";submit.disabled=true;
+    const email=emailInput.value.trim(),password=passwordInput.value;
+    try{
+      if(recoveryMode){
+        const {error}=await client.auth.updateUser({password});
+        if(error)throw error;
+        recoveryMode=false;emailInput.disabled=false;passwordInput.value="";authMode("signin");
+        errorBox.style.color="var(--lime)";errorBox.textContent="Password updated. Sign in with your new password.";
         return;
       }
-      session = result.data.session;
-      gate.classList.remove("show");
-      await loadCloudProspects();
-      await refreshQuota();
-    } catch(err) {
-      errorBox.textContent = err.message || "Authentication failed.";
-    } finally { submit.disabled = false; }
+      const result=mode==="signup"?await client.auth.signUp({email,password}):await client.auth.signInWithPassword({email,password});
+      if(result.error)throw result.error;
+      if(mode==="signup"&&!result.data.session){
+        errorBox.textContent="Check your email to confirm your account, then sign in.";
+        authMode("signin");return;
+      }
+      session=result.data.session;gate.classList.remove("show");
+      await loadCloudProspects();await refreshQuota();
+    }catch(err){errorBox.textContent=err.message||"Authentication failed.";}
+    finally{submit.disabled=false;}
   });
   let cloudReady = false;
   const cloudIds = new Set();
@@ -297,7 +324,7 @@ render();
     if(session){gate.classList.remove("show");try{await loadCloudProspects();await refreshQuota();}catch(err){console.error(err);alert("Could not load cloud prospects: "+err.message);}}
     else gate.classList.add("show");
   });
-  client.auth.onAuthStateChange(async (_event,next)=>{session=next;if(!session){gate.classList.add("show");cloudReady=false;}else if(!cloudReady){try{await loadCloudProspects();await refreshQuota();}catch(err){console.error(err);}}});
+  client.auth.onAuthStateChange(async (event,next)=>{session=next;if(event==="PASSWORD_RECOVERY"){showRecovery();return;}if(!session){gate.classList.add("show");cloudReady=false;}else if(!cloudReady){try{await loadCloudProspects();await refreshQuota();}catch(err){console.error(err);}}});
   const signout = document.createElement("button");
   signout.className="btn ghost small";signout.textContent="Sign out";signout.style.marginLeft="4px";
   signout.addEventListener("click",async()=>{await client.auth.signOut();session=null;gate.classList.add("show");});
