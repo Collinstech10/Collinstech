@@ -96,6 +96,27 @@ body[data-theme="light"] .hero h2{color:#f4f7f0}body[data-theme="light"] .hero p
 <div class="formfield"><label for="service">Potential service</label><select class="field" id="service"><option>Website design</option><option>Custom software</option><option>School management system</option><option>Automation</option><option>Website redesign</option><option>Not sure yet</option></select></div>
 <div class="formfield full"><label for="notes">Research notes</label><textarea class="field" id="notes" rows="3" placeholder="What opportunity did you notice?"></textarea></div>
 </div><div class="modal-actions"><button type="button" class="btn ghost" id="cancelBtn">Cancel</button><button class="btn" type="submit">Save prospect</button></div></form></div></div>
+
+<div id="ctAuthGate" class="modal-back show" style="z-index:30">
+  <div class="modal" style="width:min(430px,100%)">
+    <div class="eyebrow">COLLINSTECH OUTREACH AGENT</div>
+    <h2 id="ctAuthTitle" style="margin-top:10px">Sign in to your workspace</h2>
+    <p id="ctAuthHint">Your prospects and daily research allowance are tied to your account.</p>
+    <form id="ctAuthForm">
+      <div class="formgrid">
+        <div class="formfield full"><label for="ctAuthEmail">Email address</label><input class="field" id="ctAuthEmail" type="email" autocomplete="email" required></div>
+        <div class="formfield full"><label for="ctAuthPassword">Password</label><input class="field" id="ctAuthPassword" type="password" autocomplete="current-password" minlength="8" required></div>
+      </div>
+      <div id="ctAuthError" style="color:#df7180;font-size:11px;margin-top:12px"></div>
+      <div class="modal-actions" style="justify-content:space-between">
+        <button type="button" class="btn ghost" id="ctAuthToggle">Create account</button>
+        <button type="submit" class="btn" id="ctAuthSubmit">Sign in</button>
+      </div>
+    </form>
+    <div style="font-size:10px;color:var(--muted);margin-top:14px">Free plan · 10 researched prospects per day · Worldwide scope</div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 <script>
 (function(){
@@ -133,9 +154,109 @@ document.body.dataset.theme=savedTheme;
 function syncThemeButton(){const light=document.body.dataset.theme==='light';themeButton.textContent=light?'☾ Dark mode':'☀ Light mode';themeButton.setAttribute('aria-label',light?'Switch to dark mode':'Switch to light mode')}
 syncThemeButton();
 themeButton.addEventListener('click',()=>{document.body.dataset.theme=document.body.dataset.theme==='dark'?'light':'dark';localStorage.setItem('ct_outreach_theme',document.body.dataset.theme);syncThemeButton()});
-$('heroResearchBtn').addEventListener('click',()=>{$('prospectPanel').scrollIntoView({behavior:'smooth'});$('searchInput').focus()});
+$('heroResearchBtn').addEventListener('click',()=>{if(window.ctRunResearch)window.ctRunResearch()});
 
 render();
+})();
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.57.0"></script>
+<script>
+(function(){
+  const SUPABASE_URL = "https://mqfuyllpnmqkrkeglsej.supabase.co";
+  const SUPABASE_KEY = "sb_publishable_7CCx0ttH0NYtcQ6uZX4vDg_6CIxeDUl";
+  const client = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+  const gate = document.getElementById("ctAuthGate");
+  const form = document.getElementById("ctAuthForm");
+  const errorBox = document.getElementById("ctAuthError");
+  const toggle = document.getElementById("ctAuthToggle");
+  const submit = document.getElementById("ctAuthSubmit");
+  let mode = "signin";
+  let session = null;
+  function authMode(next){
+    mode = next;
+    document.getElementById("ctAuthTitle").textContent = mode === "signup" ? "Create your workspace" : "Sign in to your workspace";
+    document.getElementById("ctAuthHint").textContent = mode === "signup" ? "Create a free account to save your research across devices." : "Your prospects and daily research allowance are tied to your account.";
+    toggle.textContent = mode === "signup" ? "I already have an account" : "Create account";
+    submit.textContent = mode === "signup" ? "Create account" : "Sign in";
+    errorBox.textContent = "";
+  }
+  toggle.addEventListener("click",()=>authMode(mode === "signin" ? "signup" : "signin"));
+  form.addEventListener("submit",async e=>{
+    e.preventDefault();
+    errorBox.textContent = "";
+    submit.disabled = true;
+    const email = document.getElementById("ctAuthEmail").value.trim();
+    const password = document.getElementById("ctAuthPassword").value;
+    try {
+      const result = mode === "signup" ? await client.auth.signUp({email,password}) : await client.auth.signInWithPassword({email,password});
+      if(result.error) throw result.error;
+      if(mode === "signup" && !result.data.session){
+        errorBox.textContent = "Check your email to confirm your account, then sign in.";
+        authMode("signin");
+        return;
+      }
+      session = result.data.session;
+      gate.classList.remove("show");
+      await refreshQuota();
+    } catch(err) {
+      errorBox.textContent = err.message || "Authentication failed.";
+    } finally { submit.disabled = false; }
+  });
+  async function refreshQuota(){
+    if(!session) return;
+    const {data,error} = await client.from("research_runs").select("prospects_found,created_at").gte("created_at",new Date().toISOString().slice(0,10)+"T00:00:00.000Z");
+    const used = error ? 0 : (data||[]).reduce((n,x)=>n+Number(x.prospects_found||0),0);
+    let quota = document.getElementById("ctQuota");
+    if(!quota){
+      const notice = document.querySelector(".notice");
+      if(notice){quota=document.createElement("span");quota.id="ctQuota";quota.style.cssText="display:block;margin-top:6px;color:var(--lime);font-weight:700";notice.appendChild(quota);}
+    }
+    if(quota) quota.textContent = "Today's research: "+used+"/10 prospects · "+Math.max(0,10-used)+" remaining";
+  }
+  async function runResearch(){
+    if(!session){gate.classList.add("show");return;}
+    const button = document.getElementById("heroResearchBtn");
+    const old = button.textContent;
+    button.disabled = true; button.textContent = "Researching worldwide…";
+    try {
+      const response = await fetch(SUPABASE_URL+"/functions/v1/worldwide-prospect-research",{
+        method:"POST",
+        headers:{ "Content-Type":"application/json", "apikey":SUPABASE_KEY, "Authorization":"Bearer "+session.access_token },
+        body:JSON.stringify({limit:10})
+      });
+      const result = await response.json();
+      if(!response.ok) throw new Error(result.error || "Research failed");
+      const key = "ct_outreach_prospects_v1";
+      const current = JSON.parse(localStorage.getItem(key)||"[]");
+      const mapped = (result.results||[]).map((x,i)=>({
+        id:"auto-"+Date.now()+"-"+i,business:x.business_name,industry:x.industry,location:x.location,
+        contact:x.contact_email||x.contact_phone||"",website:x.website,status:"New",
+        service:x.service_fit,notes:x.opportunity,created:Date.now()
+      }));
+      const seen = new Set(current.map(x=>String(x.website||"").toLowerCase()));
+      const merged = [...current,...mapped.filter(x=>!seen.has(String(x.website||"").toLowerCase()))];
+      localStorage.setItem(key,JSON.stringify(merged));
+      alert("Research complete: "+result.quota.saved+" prospects saved. "+result.quota.remaining_today+" free prospects remain today. Review every source before contacting anyone.");
+      location.reload();
+    } catch(err) {
+      alert(err.message || "Research failed. Please try again.");
+    } finally {
+      button.disabled = false; button.textContent = old;
+    }
+  }
+  window.ctRunResearch = runResearch;
+  client.auth.getSession().then(async ({data})=>{
+    session=data.session;
+    if(session){gate.classList.remove("show");await refreshQuota();}
+    else gate.classList.add("show");
+  });
+  client.auth.onAuthStateChange((_event,next)=>{session=next;if(!session)gate.classList.add("show");});
+  const signout = document.createElement("button");
+  signout.className="btn ghost small";signout.textContent="Sign out";signout.style.marginLeft="4px";
+  signout.addEventListener("click",async()=>{await client.auth.signOut();session=null;gate.classList.add("show");});
+  const topRight=document.querySelector(".topright");if(topRight)topRight.appendChild(signout);
+  window.ctOutreachAuth={client,refreshQuota};
 })();
 </script>
 </body></html>
