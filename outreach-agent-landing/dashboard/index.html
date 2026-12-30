@@ -407,8 +407,23 @@ window.ctLeadState={
     if(!session?.user){senderStatus.textContent="Please sign in first.";return;}
     senderStatus.textContent="Opening secure "+(provider==="google"?"Google":"Microsoft")+" authorisation…";
     const scopes=provider==="google"?"https://www.googleapis.com/auth/gmail.send":"email openid profile offline_access Mail.Send";
-    const {error}=await client.auth.linkIdentity({provider,options:{redirectTo:location.origin+location.pathname,scopes,queryParams:provider==="azure"?{prompt:"select_account"}:{access_type:"offline",prompt:"consent select_account"}}});
-    if(error)senderStatus.textContent="Could not start connection: "+error.message;
+    try {
+      const {data,error}=await client.auth.linkIdentity({provider,options:{redirectTo:location.origin+location.pathname,scopes,queryParams:provider==="azure"?{prompt:"select_account"}:{access_type:"offline",prompt:"consent select_account"}}});
+      if(error) {
+        const message=String(error.message||"");
+        if(/manual.?linking.*disabled|manual_linking_disabled/i.test(message)) {
+          senderStatus.textContent="Account linking is disabled in the Supabase project. Enable Auth → Sign In / Providers → User Identity Linking → Manual Linking, save, then retry.";
+        } else if(/provider.*not.*enabled|unsupported provider/i.test(message)) {
+          senderStatus.textContent=(provider==="google"?"Google":"Microsoft")+" sign-in is not enabled in Supabase Auth. Enable the provider and add its OAuth Client ID and Secret, then retry.";
+        } else {
+          senderStatus.textContent="Could not start "+(provider==="google"?"Google":"Microsoft")+" connection: "+message;
+        }
+        return;
+      }
+      if(data?.url) senderStatus.textContent="Redirecting to secure "+(provider==="google"?"Google":"Microsoft")+" authorisation…";
+    } catch(err) {
+      senderStatus.textContent="Connection could not start: "+(err?.message||"Please try again.");
+    }
   }
   document.getElementById("connectGoogle")?.addEventListener("click",()=>connectSender("google"));
   document.getElementById("connectMicrosoft")?.addEventListener("click",()=>connectSender("azure"));
