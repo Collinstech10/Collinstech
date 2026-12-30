@@ -158,6 +158,16 @@ themeButton.addEventListener('click',()=>{document.body.dataset.theme=document.b
 $('heroResearchBtn').addEventListener('click',()=>{if(window.ctRunResearch)window.ctRunResearch()});
 
 render();
+// Expose the dashboard's in-memory lead state to the cloud-auth script.
+// Without this bridge, cloud rows load successfully but never reach the visible table.
+window.ctLeadState={
+  get:()=>leads,
+  set:(items)=>{
+    leads=Array.isArray(items)?items:[];
+    localStorage.setItem(KEY,JSON.stringify(leads));
+    render();
+  }
+};
 })();
 </script>
 
