@@ -321,12 +321,12 @@ function showWorkspaceView(v){
   channelSelect.addEventListener('change',()=>{sendButton.style.display=channelSelect.value==='Email'?'':'none';sendStatus.textContent=channelSelect.value==='Email'?'':'Only email sending is connected here. Copy the message for other channels.';});
   $('generateMsg').onclick=()=>{const x=leads.find(a=>a.id===prospectSelect.value);if(!x){toast('Choose a prospect first');return}const msg='Hello '+x.business+' team,\n\nI am reaching out from CollinsTech. We help businesses improve their online presence with modern, mobile-friendly websites and practical digital solutions.\n\nI noticed a possible opportunity around '+(x.service||'your digital presence')+'. I would be happy to share a few ideas tailored to your business.\n\nWould you be open to a brief conversation?\n\nBest regards,\nCollinsTech';$('msgSubject').value='A digital opportunity for '+x.business;$('msgBody').value=msg;toInput.value=String(x.contact||'').includes('@')?x.contact:'';toast('Draft generated — review recipient and message')};
   $('copyMsg').onclick=()=>{if(!$('msgBody').value){toast('Generate or write a message first');return}navigator.clipboard.writeText(($('msgChannel').value==='Email'&&$('msgSubject').value?$('msgSubject').value+'\n\n':'')+$('msgBody').value).then(()=>toast('Message copied')).catch(()=>toast('Clipboard unavailable'))};
-  function base64Url(input){const bytes=new TextEncoder().encode(input);let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));return btoa(binary).replace(/\\+/g,'-').replace(/\\//g,'_').replace(/=+$/,'');}
+  function base64Url(input){const bytes=new TextEncoder().encode(input);let binary='';bytes.forEach(b=>binary+=String.fromCharCode(b));return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');}
   sendButton.onclick=async()=>{
     const prospect=leads.find(x=>x.id===prospectSelect.value),to=toInput.value.trim(),subject=$('msgSubject').value.trim(),body=$('msgBody').value.trim();
     if(channelSelect.value!=='Email'){sendStatus.textContent='Email sending is only available for the Email channel.';return}
     if(!prospect){sendStatus.textContent='Choose a prospect first.';return}
-    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(to)){sendStatus.textContent='Enter a valid public business email address.';toInput.focus();return}
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(to)){sendStatus.textContent='Enter a valid public business email address.';toInput.focus();return}
     if(!subject||!body){sendStatus.textContent='Add a subject and message before sending.';return}
     if(!session?.provider_token){sendStatus.textContent='Your Gmail/Outlook send permission is not available in this session. Reconnect your sending account in Settings, then try again.';return}
     const provider=senderIdentity(session.user,'google')?'google':senderIdentity(session.user,'azure')?'azure':'';
