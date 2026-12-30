@@ -671,7 +671,50 @@ window.ctLeadState={
   signout.className="btn ghost small";signout.textContent="Sign out";signout.style.marginLeft="4px";
   signout.addEventListener("click",async()=>{await client.auth.signOut();session=null;gate.classList.add("show");});
   const topRight=document.querySelector(".topright");if(topRight)topRight.appendChild(signout);
-  window.ctOutreachAuth={client,refreshQuota};
+  async function getQueue(){
+    if(!session?.user)throw new Error("Sign in to view outreach history.");
+    const {data,error}=await client.from("outreach_email_queue").select("*").order("created_at",{ascending:false}).limit(100);
+    if(error)throw error;return data||[];
+  }
+  function getConnectedSender(){
+    if(!session?.user)return null;
+    if(senderIdentity(session.user,"google"))return {provider:"google",email:senderEmail(session.user,"google")};
+    if(senderIdentity(session.user,"azure"))return {provider:"azure",email:senderEmail(session.user,"azure")};
+    return null;
+  }
+  async function queueEmail(item){
+    const sender=getConnectedSender();
+    if(!sender)throw new Error("Connect Gmail or Outlook first.");
+    const {data,error}=await client.rpc("enqueue_outreach_email",{
+      p_prospect_id:item.prospectId||null,p_business_name:item.businessName,
+      p_recipient_email:item.to,p_subject:item.subject,p_body:item.body,p_provider:sender.provider
+    });
+    if(error)throw new Error(error.message);
+    return data;
+  }
+  async function sendQueued(queueId){
+    const sender=getConnectedSender();
+    if(!sender||!session?.provider_token)throw new Error("Your provider send token is unavailable. Reconnect your email account.");
+    const response=await fetch(SUPABASE_URL+"/functions/v1/send-outreach-email",{
+      method:"POST",
+      headers:{"Content-Type":"application/json","apikey":SUPABASE_KEY,"Authorization":"Bearer "+session.access_token},
+      body:JSON.stringify({queue_id:queueId,provider_access_token:session.provider_token})
+    });
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(result.error||"Email sending failed.");
+    return result;
+  }
+  async function getAutoSend(){
+    if(!session?.user)return false;
+    const {data,error}=await client.from("research_preferences").select("auto_outreach_enabled").eq("user_id",session.user.id).maybeSingle();
+    if(error)throw error;return !!data?.auto_outreach_enabled;
+  }
+  async function setAutoSend(enabled){
+    if(!session?.user)throw new Error("Sign in first.");
+    const {error}=await client.from("research_preferences").update({auto_outreach_enabled:!!enabled,updated_at:new Date().toISOString()}).eq("user_id",session.user.id);
+    if(error)throw error;return !!enabled;
+  }
+  window.ctOutreachAuth={client,refreshQuota,getQueue,getConnectedSender,queueEmail,sendQueued,getAutoSend,setAutoSend};
 })();
 </script>
 </body></html>
