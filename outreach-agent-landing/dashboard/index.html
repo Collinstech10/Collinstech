@@ -166,8 +166,10 @@ function showWorkspaceView(v){
   $('generateMsg').onclick=()=>{const x=leads.find(a=>a.id===$('msgProspect').value);if(!x){toast('Choose a prospect first');return}const msg='Hello '+x.business+' team,\n\nI am reaching out from CollinsTech. We help businesses improve their online presence with modern, mobile-friendly websites and practical digital solutions.\n\nI noticed a possible opportunity around '+(x.service||'your digital presence')+'. I would be happy to share a few ideas tailored to your business.\n\nWould you be open to a brief conversation?\n\nBest regards,\nCollinsTech';$('msgSubject').value='A digital opportunity for '+x.business;$('msgBody').value=msg;toast('Draft generated — review before sending')};
   $('copyMsg').onclick=()=>{if(!$('msgBody').value){toast('Generate or write a message first');return}navigator.clipboard.writeText(($('msgChannel').value==='Email'&&$('msgSubject').value?$('msgSubject').value+'\n\n':'')+$('msgBody').value).then(()=>toast('Message copied')).catch(()=>toast('Clipboard unavailable'))};
  }else if(v==='settings'){
-  host.innerHTML='<section class="heading"><div><div class="eyebrow">WORKSPACE PREFERENCES</div><h1>Settings</h1><p>Manage research automation and preferences.</p></div></section><section class="panel"><div style="padding:12px 0"><b>Automatic worldwide research</b><p class="tiny muted">Daily at 09:00 Nigeria time. Free plan: 10 prospects per day.</p><button class="btn ghost" id="settingsAuto">Manage automation</button></div><hr style="border:0;border-top:1px solid var(--line)"><div style="padding:12px 0"><b>Research scope</b><p class="tiny muted">Worldwide · 10 prospects daily on the free plan · Africa/Lagos timezone.</p></div><hr style="border:0;border-top:1px solid var(--line)"><div style="padding:12px 0"><b>Appearance</b><p class="tiny muted">Dark mode is the default. Change it from the top-bar theme control.</p></div><hr style="border:0;border-top:1px solid var(--line)"><div style="padding:12px 0"><b>Data and privacy</b><p class="tiny muted">Prospects are stored in your authenticated workspace. Messages are never sent automatically.</p></div></section>';
+  host.innerHTML='<section class="heading"><div><div class="eyebrow">WORKSPACE PREFERENCES</div><h1>Settings</h1><p>Manage research automation and preferences.</p></div></section><section class="panel"><div style="padding:12px 0"><b>Automatic worldwide research</b><p class="tiny muted">Daily at 09:00 Nigeria time. Free plan: 10 prospects per day.</p><button class="btn ghost" id="settingsAuto">Manage automation</button></div><hr style="border:0;border-top:1px solid var(--line)"><div style="padding:12px 0"><b>Research scope</b><p class="tiny muted">Worldwide · 10 prospects daily on the free plan · Africa/Lagos timezone.</p></div><hr style="border:0;border-top:1px solid var(--line)"><div style="padding:12px 0"><b>Sending email account</b><p class="tiny muted" id="senderAccountSummary">Connect Gmail or Outlook to send outreach from your own address.</p><button class="btn ghost" id="manageSenderAccount">Connect / change email account</button></div><hr style="border:0;border-top:1px solid var(--line)"><div style="padding:12px 0"><b>Appearance</b><p class="tiny muted">Dark mode is the default. Change it from the top-bar theme control.</p></div><hr style="border:0;border-top:1px solid var(--line)"><div style="padding:12px 0"><b>Data and privacy</b><p class="tiny muted">Prospects are stored in your authenticated workspace. Messages are never sent automatically.</p></div></section>';
   $('settingsAuto').onclick=()=>$('ctAutomationToggle').click();
+  $('manageSenderAccount').onclick=()=>window.ctOpenSenderSetup?.();
+  const senderInfo=window.ctSenderAccountInfo?.()||{};$('senderAccountSummary').textContent=senderInfo.gmail?'Connected Gmail: '+senderInfo.gmail:senderInfo.outlook?'Connected Outlook: '+senderInfo.outlook:'No sending account connected yet.';
  }else if(v==='help'){
   host.innerHTML='<section class="heading"><div><div class="eyebrow">COLLINSTECH SUPPORT</div><h1>Help & Support</h1><p>Quick guide to using your outreach workspace.</p></div></section><section class="panel"><h2>Getting started</h2><ol style="color:#b7c2b5;font-size:12px;line-height:2.1;padding-left:20px"><li>Run worldwide research or add a prospect manually.</li><li>Review the business, website and public contact details.</li><li>Generate a message draft and review it before sending.</li><li>Update the prospect status after outreach.</li><li>Use Reports to monitor your pipeline.</li></ol><hr style="border:0;border-top:1px solid var(--line);margin:18px 0"><h2>Research safety</h2><p class="muted tiny">Research results may need manual verification. Do not contact a business using unverified or private information. The agent does not send messages automatically.</p></section>';
  }
@@ -249,6 +251,8 @@ window.ctLeadState={
   document.getElementById("connectGoogle")?.addEventListener("click",()=>connectSender("google"));
   document.getElementById("connectMicrosoft")?.addEventListener("click",()=>connectSender("azure"));
   document.getElementById("senderLater")?.addEventListener("click",()=>senderModal?.classList.remove("show"));
+  window.ctOpenSenderSetup=showSenderSetup;
+  window.ctSenderAccountInfo=()=>session?.user?{gmail:senderEmail(session.user,"google"),outlook:senderEmail(session.user,"azure")}:{gmail:"",outlook:""};
 
   const emailInput = document.getElementById("ctAuthEmail");
   const passwordInput = document.getElementById("ctAuthPassword");
@@ -295,7 +299,7 @@ window.ctLeadState={
         errorBox.style.color="var(--lime)";errorBox.textContent="Password updated. Sign in with your new password.";
         return;
       }
-      const result=mode==="signup"?await client.auth.signUp({email,password}):await client.auth.signInWithPassword({email,password});
+      const result=mode==="signup"?await client.auth.signUp({email,password,options:{data:{outreach_sender_setup_required:true}}}):await client.auth.signInWithPassword({email,password});
       if(result.error)throw result.error;
       if(mode==="signup"&&!result.data.session){
         errorBox.textContent="Check your email to confirm your account, then sign in.";
@@ -303,7 +307,7 @@ window.ctLeadState={
       }
       session=result.data.session;
       gate.classList.remove("show");
-      if(mode==="signup")showSenderSetup();
+      if(mode==="signup" || (session.user?.user_metadata?.outreach_sender_setup_required && !senderIdentity(session.user,"google") && !senderIdentity(session.user,"azure")))showSenderSetup();
       errorBox.textContent="";
       submit.textContent="Signed in";
       // Authentication is complete. Cloud hydration must not block the dashboard transition.
@@ -427,7 +431,7 @@ window.ctLeadState={
   window.ctRunResearch = runResearch;
   client.auth.getSession().then(async ({data})=>{
     session=data.session;
-    if(session){gate.classList.remove("show");try{await loadCloudProspects();await refreshQuota();await refreshAutomation();}catch(err){console.error(err);alert("Could not load cloud prospects: "+err.message);}}
+    if(session){gate.classList.remove("show");if(session.user?.user_metadata?.outreach_sender_setup_required && !senderIdentity(session.user,"google") && !senderIdentity(session.user,"azure"))showSenderSetup();try{await loadCloudProspects();await refreshQuota();await refreshAutomation();}catch(err){console.error(err);alert("Could not load cloud prospects: "+err.message);}}
     else gate.classList.add("show");
   });
   // Never await Supabase queries inside onAuthStateChange: doing so can hold
