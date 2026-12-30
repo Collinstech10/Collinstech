@@ -121,6 +121,7 @@ body[data-theme="light"] .hero h2{color:#f4f7f0}body[data-theme="light"] .hero p
   </div>
 </div>
 
+<div class="modal-back" id="senderSetupModal" style="z-index:40"><div class="modal" style="width:min(500px,100%)"><div class="eyebrow">SENDING ACCOUNT SETUP</div><h2 style="margin-top:10px">Connect your email account</h2><p>Choose the account CollinsTech Outreach Agent should use for your outreach. You can change it later in Settings.</p><div style="display:grid;gap:10px"><button class="btn ghost" id="connectGoogle" type="button" style="text-align:left;padding:15px">✉ &nbsp; Connect Gmail <small style="display:block;color:var(--muted);margin:5px 0 0 25px">Secure Google authorisation · Send email permission</small></button><button class="btn ghost" id="connectMicrosoft" type="button" style="text-align:left;padding:15px">▣ &nbsp; Connect Outlook <small style="display:block;color:var(--muted);margin:5px 0 0 25px">Secure Microsoft authorisation · Send mail permission</small></button></div><div id="senderSetupStatus" class="tiny muted" style="margin-top:13px"></div><div class="modal-actions"><button class="btn ghost" id="senderLater" type="button">Do this later</button></div></div></div>
 <div class="toast" id="toast"></div>
 <script>
 (function(){
@@ -220,6 +221,35 @@ window.ctLeadState={
   let mode = "signin";
   let session = null;
   let recoveryMode = false;
+  const senderModal=document.getElementById("senderSetupModal");
+  const senderStatus=document.getElementById("senderSetupStatus");
+  function senderIdentity(user,provider){
+    return (user?.identities||[]).find(i=>i.provider===provider);
+  }
+  function senderEmail(user,provider){
+    const identity=senderIdentity(user,provider);
+    return identity?.identity_data?.email||"";
+  }
+  function showSenderSetup(){
+    if(senderModal)senderModal.classList.add("show");
+    updateSenderSetupStatus();
+  }
+  function updateSenderSetupStatus(){
+    if(!session?.user||!senderStatus)return;
+    const g=senderEmail(session.user,"google"),m=senderEmail(session.user,"azure");
+    senderStatus.textContent=g?"Connected Gmail: "+g:m?"Connected Outlook: "+m:"No sending account connected yet. You can connect one now or do it later.";
+  }
+  async function connectSender(provider){
+    if(!session?.user){senderStatus.textContent="Please sign in first.";return;}
+    senderStatus.textContent="Opening secure "+(provider==="google"?"Google":"Microsoft")+" authorisation…";
+    const scopes=provider==="google"?"https://www.googleapis.com/auth/gmail.send":"email openid profile offline_access Mail.Send";
+    const {error}=await client.auth.linkIdentity({provider,options:{redirectTo:location.origin+location.pathname,scopes,queryParams:provider==="azure"?{prompt:"select_account"}:{access_type:"offline",prompt:"consent select_account"}}});
+    if(error)senderStatus.textContent="Could not start connection: "+error.message;
+  }
+  document.getElementById("connectGoogle")?.addEventListener("click",()=>connectSender("google"));
+  document.getElementById("connectMicrosoft")?.addEventListener("click",()=>connectSender("azure"));
+  document.getElementById("senderLater")?.addEventListener("click",()=>senderModal?.classList.remove("show"));
+
   const emailInput = document.getElementById("ctAuthEmail");
   const passwordInput = document.getElementById("ctAuthPassword");
   const forgotButton = document.getElementById("ctForgotPassword");
@@ -273,6 +303,7 @@ window.ctLeadState={
       }
       session=result.data.session;
       gate.classList.remove("show");
+      if(mode==="signup")showSenderSetup();
       errorBox.textContent="";
       submit.textContent="Signed in";
       // Authentication is complete. Cloud hydration must not block the dashboard transition.
