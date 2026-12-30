@@ -123,7 +123,7 @@ body[data-theme="light"] .hero h2{color:#f4f7f0}body[data-theme="light"] .hero p
 const KEY='ct_outreach_prospects_v1';
 let leads=[];try{leads=JSON.parse(localStorage.getItem(KEY)||'[]')}catch(e){leads=[]}
 const $=id=>document.getElementById(id);
-const save=()=>localStorage.setItem(KEY,JSON.stringify(leads));
+const save=()=>{localStorage.setItem(KEY,JSON.stringify(leads));if(window.ctCloudSave)window.ctCloudSave(leads).catch(e=>toast('Cloud sync error: '+(e.message||'Please retry')))};
 const esc=s=>String(s||'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 function toast(s){$('toast').textContent=s;$('toast').classList.add('show');setTimeout(()=>$('toast').classList.remove('show'),2200)}
 function statusClass(s){return s==='New'?'new':s==='Contacted'?'contacted':s==='Interested'?'interested':'closed'}
@@ -198,11 +198,57 @@ render();
       }
       session = result.data.session;
       gate.classList.remove("show");
+      await loadCloudProspects();
       await refreshQuota();
     } catch(err) {
       errorBox.textContent = err.message || "Authentication failed.";
     } finally { submit.disabled = false; }
   });
+  let cloudReady = false;
+  const cloudIds = new Set();
+  const localToRow = x => ({
+    user_id: session.user.id,
+    business_name: x.business || "",
+    industry: x.industry || "Other",
+    location: x.location || "",
+    website: x.website || "",
+    source_url: x.website || "",
+    contact_email: (x.contact||"").includes("@") ? x.contact : "",
+    contact_phone: (x.contact||"").includes("@") ? "" : (x.contact||""),
+    opportunity: x.notes || "",
+    service_fit: x.service || "Not sure yet",
+    status: x.status || "New"
+  });
+  async function loadCloudProspects(){
+    if(!session) return;
+    const {data,error}=await client.from("prospects").select("*").order("created_at",{ascending:false});
+    if(error) throw error;
+    const cloud=(data||[]).map(x=>({
+      id:x.id,cloud_id:x.id,business:x.business_name,industry:x.industry||"Other",location:x.location||"",
+      contact:x.contact_email||x.contact_phone||"",website:x.website||x.source_url||"",status:x.status||"New",
+      service:x.service_fit||"Not sure yet",notes:x.opportunity||"",created:Date.parse(x.created_at)||Date.now()
+    }));
+    cloudIds.clear();cloud.forEach(x=>cloudIds.add(x.cloud_id));
+    const local=window.ctLeadState?.get()||[];
+    const unsynced=local.filter(x=>!x.cloud_id);
+    window.ctLeadState?.set([...cloud,...unsynced]);
+    cloudReady=true;
+  }
+  async function saveCloudProspects(items){
+    if(!session||!cloudReady) return;
+    const rows=items.map(x=>({...localToRow(x),...(x.cloud_id?{id:x.cloud_id}:{})}));
+    for(const row of rows){
+      const {data,error}=await client.from("prospects").upsert(row,{onConflict:"id"}).select("id").single();
+      if(error) throw error;
+      const item=items.find(x=>x.cloud_id===row.id || (!x.cloud_id && x.business===row.business_name && x.location===row.location));
+      if(item&&!item.cloud_id){item.cloud_id=data.id;item.id=data.id;cloudIds.add(data.id);}
+    }
+    const active=new Set(items.map(x=>x.cloud_id).filter(Boolean));
+    const removed=[...cloudIds].filter(id=>!active.has(id));
+    if(removed.length){const {error}=await client.from("prospects").delete().in("id",removed);if(error)throw error;removed.forEach(id=>cloudIds.delete(id));}
+    localStorage.setItem("ct_outreach_prospects_v1",JSON.stringify(items));
+  }
+  window.ctCloudSave=saveCloudProspects;
   async function refreshQuota(){
     if(!session) return;
     const {data,error} = await client.from("research_runs").select("prospects_found,created_at").gte("created_at",new Date().toISOString().slice(0,10)+"T00:00:00.000Z");
@@ -248,10 +294,10 @@ render();
   window.ctRunResearch = runResearch;
   client.auth.getSession().then(async ({data})=>{
     session=data.session;
-    if(session){gate.classList.remove("show");await refreshQuota();}
+    if(session){gate.classList.remove("show");try{await loadCloudProspects();await refreshQuota();}catch(err){console.error(err);alert("Could not load cloud prospects: "+err.message);}}
     else gate.classList.add("show");
   });
-  client.auth.onAuthStateChange((_event,next)=>{session=next;if(!session)gate.classList.add("show");});
+  client.auth.onAuthStateChange(async (_event,next)=>{session=next;if(!session){gate.classList.add("show");cloudReady=false;}else if(!cloudReady){try{await loadCloudProspects();await refreshQuota();}catch(err){console.error(err);}}});
   const signout = document.createElement("button");
   signout.className="btn ghost small";signout.textContent="Sign out";signout.style.marginLeft="4px";
   signout.addEventListener("click",async()=>{await client.auth.signOut();session=null;gate.classList.add("show");});
