@@ -77,6 +77,76 @@
  #featureView .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(min-width:621px){.nav-backdrop{display:none!important}.side{transform:none!important}}
+/* Product-grade responsive workspace refinements */
+.mobile-brand,.mobile-search-toggle,.mobile-bottom-nav{display:none}
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--lime);outline-offset:3px}
+.nav{transition:background .16s ease,color .16s ease,transform .16s ease}
+.nav:active,.quick:active,.btn:active{transform:scale(.98)}
+.heading{min-height:64px}
+.stat{transition:border-color .18s ease,transform .18s ease}
+.stat:hover{border-color:#465b35;transform:translateY(-2px)}
+.panel{box-shadow:0 12px 32px rgba(0,0,0,.12)}
+.top{position:sticky;top:0;z-index:12;background:rgba(9,11,10,.92);backdrop-filter:blur(16px)}
+.table-panel{overflow:hidden}
+.table-wrap{border:1px solid var(--line);border-radius:9px}
+th:first-child,td:first-child{padding-left:14px}
+#featureView{min-width:0}
+#featureView>.panel{margin-bottom:12px}
+#featureView .heading{margin-top:4px}
+#featureView .stats{margin-top:10px}
+#featureView .formgrid{gap:13px}
+#featureView textarea{resize:vertical}
+@media(max-width:620px){
+ .mobile-brand{display:inline;font:700 12px 'Space Grotesk';color:var(--text);margin-right:auto}
+ .crumb{flex:1;min-width:0}
+ .crumb #crumb{display:none}
+ .mobile-search-toggle{display:grid;place-items:center;width:35px;height:35px;padding:0;font-size:18px}
+ .topright{margin-left:auto}
+ .topright #globalSearch{display:none;width:100%!important;position:absolute;top:58px;left:0;right:0;z-index:14;background:#111711;box-shadow:0 12px 20px #0007}
+ .top.search-open{padding-bottom:48px}
+ .top.search-open #globalSearch{display:block}
+ .topright #themeToggle{display:none}
+ .topright #ctAutomationToggle{display:none}
+ .topright>a[href="../index.html"]{display:none}
+ .mobile-bottom-nav{display:grid;grid-template-columns:repeat(4,1fr);position:fixed;z-index:25;left:0;right:0;bottom:0;padding:7px 8px calc(7px + env(safe-area-inset-bottom));background:rgba(12,16,12,.96);border-top:1px solid #303830;backdrop-filter:blur(18px)}
+ .mobile-tab{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border:0;background:transparent;color:#8e9a8b;font-size:9px;padding:5px 2px;border-radius:8px}
+ .mobile-tab span{font-size:17px;line-height:1.1}
+ .mobile-tab.active{color:var(--lime);background:rgba(182,243,74,.09)}
+ .main{padding-bottom:calc(92px + env(safe-area-inset-bottom))}
+ .side{padding-bottom:28px}
+ .content>.heading{min-height:0;margin:19px 0 15px}
+ .heading-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .heading-actions .btn{font-size:10px}
+ .hero{border-radius:13px}
+ .hero-photo{min-height:135px}
+ .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .columns{display:grid}
+ .table-panel{padding:13px 10px}
+ .toolbar{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .toolbar .search{grid-column:1/-1}
+ .table-wrap{border:0;overflow:visible}
+ .table-wrap table{min-width:0;white-space:normal}
+ .table-wrap thead{display:none}
+ .table-wrap tbody{display:grid;gap:9px}
+ .table-wrap tr.prospect-row{display:grid;grid-template-columns:1fr 1fr;gap:0;border:1px solid var(--line);border-radius:11px;background:#141a14;overflow:hidden;padding:7px 10px}
+ .table-wrap tr.prospect-row td{display:flex;flex-direction:column;gap:4px;padding:8px 5px;border:0;min-width:0;overflow-wrap:anywhere;font-size:10px}
+ .table-wrap tr.prospect-row td:before{content:attr(data-label);font-size:8px;text-transform:uppercase;letter-spacing:.7px;color:#829080;font-weight:700}
+ .table-wrap tr.prospect-row td:first-child{grid-column:1/-1;border-bottom:1px solid var(--line);padding-bottom:10px;margin-bottom:3px}
+ .table-wrap tr.prospect-row td:first-child:before{display:none}
+ .table-wrap tr.prospect-row td:nth-child(4){grid-column:1/-1}
+ .table-wrap tr.prospect-row td:last-child{grid-column:1/-1;border-top:1px solid var(--line);padding-top:10px;margin-top:3px}
+ .table-wrap tr.prospect-row td:last-child:before{display:none}
+ .table-wrap .row-actions{gap:7px}
+ .table-wrap .iconbtn{padding:7px 11px}
+ .table-wrap tr:not(.prospect-row) td{display:block}
+ #featureView .heading{margin:5px 0 15px}
+ #featureView .panel{padding:14px}
+ #featureView .stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .modal-back{padding:0}
+ .modal{border-radius:18px 18px 0 0;max-height:calc(94dvh - env(safe-area-inset-bottom));padding:20px 16px calc(18px + env(safe-area-inset-bottom))}
+ .toast{left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));text-align:center}
+}
+
 /* Dark-first CollinsTech theme with a real light-mode alternative */
 :root{color-scheme:dark;--bg:#090b0a;--panel:#121512;--panel2:#191e19;--line:#292f29;--text:#f3f5f1;--muted:#9aa49a;--lime:#b6f34a;--lime2:#d0ff72;--rose:#df7180;--blue:#86b9d5}
 body{background:radial-gradient(ellipse at 75% -15%,rgba(182,243,74,.075),transparent 34%),var(--bg);color:var(--text)}
@@ -127,8 +197,9 @@ body[data-theme="light"] .hero h2{color:#f4f7f0}body[data-theme="light"] .hero p
 <button class="nav" data-view="help"><span class="ico">◉</span> Help & Support</button>
 <div class="side-bottom"><b>Free-first workspace</b>Secure account workspace · Worldwide prospect research.</div>
 </aside>
-<div class="nav-backdrop" id="navBackdrop"></div>\n<main class="main">
-<header class="top"><div class="crumb"><button class="mobile-menu" id="mobileMenu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button>Workspace / <b id="crumb">Overview</b></div><div class="topright"><input class="field" id="globalSearch" aria-label="Search prospects" placeholder="⌕ Search businesses, countries, industries..." style="width:min(290px,28vw)"> <button class="btn ghost small" id="notifBtn" type="button" title="New prospect notifications">♧ <span id="notifCount">0</span></button><button class="btn ghost small" id="themeToggle" type="button" aria-label="Switch to light mode">☀ Light mode</button><a class="btn ghost small" href="../index.html">View landing page ↗</a><button class="btn ghost small" id="ctAutomationToggle" type="button">Auto research: loading…</button><div class="avatar">CT</div></div></header>
+<div class="nav-backdrop" id="navBackdrop"></div>
+<main class="main">
+<header class="top"><div class="crumb"><button class="mobile-menu" id="mobileMenu" type="button" aria-label="Open navigation" aria-expanded="false">☰</button><span class="mobile-brand">CollinsTech</span>Workspace / <b id="crumb">Overview</b></div><div class="topright"><button class="btn ghost small mobile-search-toggle" id="mobileSearchToggle" type="button" aria-label="Search prospects">⌕</button><input class="field" id="globalSearch" aria-label="Search prospects" placeholder="⌕ Search businesses, countries, industries..." style="width:min(290px,28vw)"> <button class="btn ghost small" id="notifBtn" type="button" title="New prospect notifications">♧ <span id="notifCount">0</span></button><button class="btn ghost small" id="themeToggle" type="button" aria-label="Switch to light mode">☀ Light mode</button><a class="btn ghost small" href="../index.html">View landing page ↗</a><button class="btn ghost small" id="ctAutomationToggle" type="button">Auto research: loading…</button><div class="avatar">CT</div></div></header>
 <div class="content">
 <section class="heading"><div><div class="eyebrow">YOUR BUSINESS DEVELOPMENT HUB</div><h1 id="pageTitle">Good to see you.</h1><p id="pageSub">Find opportunities. Build relationships. Grow the pipeline.</p></div><div class="heading-actions"><button class="btn ghost" id="exportBtn">↓ Export leads</button><button class="btn" id="addBtn">＋ Add prospect</button></div></section>
 <section class="hero"><div class="hero-copy"><span class="hero-kicker">COLLINSTECH · GLOBAL OUTREACH</span><h2>Good work deserves <em>great clients.</em></h2><p>Discover the right businesses, start meaningful conversations, and grow beyond borders.</p><button class="btn" type="button" id="heroResearchBtn">Explore prospects ↗</button></div><div class="hero-photo" role="img" aria-label="Two colleagues collaborating at a laptop"></div></section>
@@ -154,6 +225,7 @@ body[data-theme="light"] .hero h2{color:#f4f7f0}body[data-theme="light"] .hero p
 <div id="featureView" style="display:none"></div>
 </div>
 </main>
+<nav class="mobile-bottom-nav" aria-label="Primary navigation"><button class="mobile-tab active" data-view="overview"><span>◈</span>Home</button><button class="mobile-tab" data-view="prospects"><span>▤</span>Prospects</button><button class="mobile-tab" data-view="research"><span>⌕</span>Research</button><button class="mobile-tab" data-view="outreach"><span>✉</span>Outreach</button></nav>
 </div>
 <div class="modal-back" id="modalBack"><div class="modal"><h2 id="modalTitle">Add a prospect</h2><p>Save publicly available business information and your research notes.</p><form id="leadForm"><input type="hidden" id="leadId"><div class="formgrid">
 <div class="formfield"><label for="business">Business name *</label><input class="field" id="business" required placeholder="e.g. Northside Studio"></div>
@@ -205,7 +277,7 @@ $('recent').innerHTML=recent.length?'<div>'+recent.map(x=>'<div class="leadrow" 
 const q=$('searchInput').value.toLowerCase(),st=$('statusFilter').value,ind=$('industryFilter').value;
 const list=leads.filter(x=>(!q||[x.business,x.location,x.contact,x.industry].join(' ').toLowerCase().includes(q))&&(!st||x.status===st)&&(!ind||x.industry===ind)).sort((a,b)=>b.created-a.created);
 $('resultCount').textContent=list.length+' records';
-$('leadRows').innerHTML=list.length?list.map(x=>'<tr><td><strong>'+esc(x.business)+'</strong><small>'+esc(x.service||'')+'</small></td><td>'+esc(x.industry)+'</td><td>'+esc(x.location||'—')+'</td><td>'+esc(x.contact||'—')+(x.website?'<small><a target="_blank" rel="noopener" href="'+esc(x.website)+'">Open source ↗</a></small>':'')+'</td><td><span class="pill '+statusClass(x.status)+'">'+esc(x.status)+'</span></td><td><div class="row-actions"><button class="iconbtn" data-edit="'+x.id+'">Edit</button><button class="iconbtn" data-delete="'+x.id+'">Delete</button></div></td></tr>').join(''):(!q&&!st&&!ind?'<tr><td><strong>Northstar Studio</strong><small>Example prospect · Website design</small></td><td>Fashion</td><td>Manchester, UK</td><td>Public contact pending</td><td><span class="pill new">New</span></td><td><span class="tiny muted">Demo</span></td></tr><tr><td><strong>Field & Form</strong><small>Example prospect · Website redesign</small></td><td>Retail</td><td>Toronto, Canada</td><td>Public contact pending</td><td><span class="pill contacted">Contacted</span></td><td><span class="tiny muted">Demo</span></td></tr><tr><td><strong>Harbor Auto Group</strong><small>Example prospect · Custom software</small></td><td>Automotive</td><td>Lagos, Nigeria</td><td>Public contact pending</td><td><span class="pill interested">Interested</span></td><td><span class="tiny muted">Demo</span></td></tr>':'<tr><td colspan="6"><div class="empty">No matching prospects. Try another search or add a business.</div></td></tr>');
+$('leadRows').innerHTML=list.length?list.map(x=>'<tr class="prospect-row"><td data-label="Business"><strong>'+esc(x.business)+'</strong><small>'+esc(x.service||'')+'</small></td><td data-label="Industry">'+esc(x.industry)+'</td><td data-label="Location">'+esc(x.location||'—')+'</td><td data-label="Contact">'+esc(x.contact||'—')+(x.website?'<small><a target="_blank" rel="noopener" href="'+esc(x.website)+'">Open source ↗</a></small>':'')+'</td><td data-label="Status"><span class="pill '+statusClass(x.status)+'">'+esc(x.status)+'</span></td><td data-label="Actions"><div class="row-actions"><button class="iconbtn" data-edit="'+x.id+'">Edit</button><button class="iconbtn" data-delete="'+x.id+'">Delete</button></div></td></tr>').join(''):'<tr><td colspan="6"><div class="empty"><div class="empty-icon">⌕</div>'+(q||st||ind?'No matching prospects. Try another search or filter.':'Your pipeline is empty. Start by researching businesses or add your first prospect.')+'</div></td></tr>';
 }
 function openModal(x){$('leadForm').reset();$('leadId').value=x?x.id:'';$('modalTitle').textContent=x?'Edit prospect':'Add a prospect';if(x){['business','industry','location','contact','website','status','service','notes'].forEach(k=>$(k).value=x[k]||'')}else{$('status').value='New'}$('modalBack').classList.add('show');$('business').focus()}
 function closeModal(){$('modalBack').classList.remove('show')}
@@ -268,7 +340,11 @@ themeButton.addEventListener('click',()=>{document.body.dataset.theme=document.b
 $('heroResearchBtn').addEventListener('click',()=>{if(window.ctRunResearch)window.ctRunResearch()});
 
 render();
+showWorkspaceView('overview');
 const globalSearch=$('globalSearch');
+const searchToggle=$('mobileSearchToggle'),topbar=document.querySelector('.top');
+if(searchToggle)searchToggle.addEventListener('click',()=>{topbar?.classList.toggle('search-open');if(topbar?.classList.contains('search-open'))globalSearch?.focus();else if(globalSearch){globalSearch.value='';$('searchInput').value='';render();}});
+
 if(globalSearch)globalSearch.addEventListener('keydown',e=>{if(e.key==='Enter'){ $('searchInput').value=globalSearch.value;$('statusFilter').value='';$('industryFilter').value='';render();$('prospectPanel').scrollIntoView({behavior:'smooth'});document.querySelectorAll('[data-view]').forEach(n=>n.classList.toggle('active',n.dataset.view==='prospects'));$('crumb').textContent='Prospects';}});
 if(globalSearch)globalSearch.addEventListener('input',()=>{if(!globalSearch.value){$('searchInput').value='';render();}});
 const notif=$('notifBtn'),notifCount=$('notifCount');
@@ -280,7 +356,7 @@ function closeMobileNav(){side?.classList.remove('open');backdrop?.classList.rem
 function openMobileNav(){side?.classList.add('open');backdrop?.classList.add('show');menu?.setAttribute('aria-expanded','true');}
 if(menu)menu.addEventListener('click',()=>side?.classList.contains('open')?closeMobileNav():openMobileNav());
 if(backdrop)backdrop.addEventListener('click',closeMobileNav);
-document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{closeMobileNav();document.querySelectorAll('[data-view]').forEach(n=>n.classList.remove('active'));b.classList.add('active');showWorkspaceView(b.dataset.view);}));
+document.querySelectorAll('[data-view]').forEach(b=>b.addEventListener('click',()=>{closeMobileNav();document.querySelectorAll('[data-view]').forEach(n=>{n.classList.remove('active');if(n.dataset.view===b.dataset.view)n.classList.add('active');});document.querySelectorAll('.mobile-tab').forEach(n=>n.classList.toggle('active',n.dataset.view===b.dataset.view));showWorkspaceView(b.dataset.view);}));
 
 // Expose the dashboard's in-memory lead state to the cloud-auth script.
 // Without this bridge, cloud rows load successfully but never reach the visible table.
